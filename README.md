@@ -11,7 +11,7 @@ A web page lets you play against it or analyse with it.
 
 | Part | Language | What it does |
 |---|---|---|
-| `engine/` | C++20 | Bitboards with magic move generation, alpha-beta search, the two evaluations, and the UCI protocol, so it works in any chess GUI |
+| `engine/` | C++20 | Bitboards with magic move generation, alpha-beta search, the two evaluations, and the UCI protocol, so it works in any chess GUI; `rookery-review` reviews games and analyses positions as JSON |
 | `trainer/` | Python, PyTorch | Prepares the Lichess positions, tunes the classical weights, trains and exports the network |
 | `web/` | TypeScript | A Node server that runs the engine, and a page to play against it or analyse with it |
 | `scripts/` | Python | Builds balanced opening sets and plays matches with cutechess-cli |
@@ -110,6 +110,43 @@ This places Rookery between Stockfish's 2700 and 3000 settings at a fast time co
 - The network is small, with no king buckets or extra layers, and is trained once on Stockfish scores rather than on its own games.
 - The classical weights still undervalue large material leads: the loss compresses big scores, and Lichess positions rarely have them.
 
+## Reviewing a game, from an AI agent
+
+An AI agent (Claude Code, Codex, Cursor and others) can talk about chess. It cannot calculate it:
+asked to review a game, it will miss tactics, misjudge positions and sometimes suggest moves that
+are not legal. `rookery-review` gives it an engine's answers as JSON.
+
+```bash
+bin/rookery-review review game.pgn [--game N] [--nodes N]
+bin/rookery-review analyse --fen "FEN" [--line "Nf3 d5 g3"] [--nodes N]
+```
+
+**`review`** reads a PGN game (comments, variations and NAGs are skipped). Before anything else,
+it checks every move and refuses the game at the first one that is not legal. Then, for every
+move, it gives:
+- the evaluation before and after, from White's view, in centipawns or as a mate;
+- the engine's best move and its line, in SAN;
+- the winning chance the move gave away, and the centipawns;
+- a grade, the way Lichess grades:
+  - inaccuracy: from 10 points of winning chance;
+  - mistake: from 20;
+  - blunder: from 30.
+
+For each side it gives an accuracy and the counts, plus the key moments, which are the costliest
+mistakes.
+
+**`analyse`** gives the best move, line and evaluation of a position. Given a line, it also says
+whether every move in it is legal, and what the position is worth at its end.
+
+Each position is searched to a fixed number of nodes (400,000 by default, about a third of a
+second), not for a fixed time. So the same game gives the same review on any computer. The Opera Game, 17
+moves and 34 positions, takes about 20 seconds on a laptop.
+
+The [releases](https://github.com/YUStulinu/Rookery/releases) hold `rookery`, `rookery-review` and
+the network for Linux, Windows and macOS: nothing to build or install. [samples/](samples/) has
+Morphy's Opera Game and a game with an illegal move. The skill that teaches an agent to use it is
+on [Agensi](https://agensi.io/skills/chess-game-review-blunders-best-moves-accuracy).
+
 ## Running it
 
 What you need:
@@ -140,11 +177,15 @@ cd .. && python scripts/make_openings.py && python scripts/match.py nnue-vs-clas
 
 | Part | Tests | What they cover |
 |---|---|---|
-| C++ | 9 | perft on six reference positions; FEN round trips; incremental hashing against recomputation; draws (repetition, fifty moves, insufficient material); the network against the trainer's numbers, exactly; incremental network updates against fresh computation through castling, en passant and promotions; evaluation symmetry; mates in one and two, winning a hanging queen, stalemate; node limits |
+| C++ | 11 | SAN written and read back for every legal move of three busy positions, disambiguation, promotions and the usual variants (0-0, dxc8Q); PGN with comments, nested variations, NAGs and a FEN tag; perft on six reference positions; FEN round trips; incremental hashing against recomputation; draws (repetition, fifty moves, insufficient material); the network against the trainer's numbers, exactly; incremental network updates against fresh computation through castling, en passant and promotions; evaluation symmetry; mates in one and two, winning a hanging queen, stalemate; node limits |
 | Python | 7 | feature indexing and mirroring; the integer arithmetic against the float network; the file format; the data readers |
 | TypeScript | 6 | reading UCI output; scores from White's view |
 
-CI builds and tests the engine with GCC on Ubuntu and MSVC on Windows.
+CI builds and tests the engine with GCC on Ubuntu and MSVC on Windows. The release
+([.github/workflows/release.yml](.github/workflows/release.yml)) builds for Linux, Windows and
+macOS. It then runs each unpacked archive, outside the repository, on the samples: a review of the
+Opera Game that must find the mate, an analysis, and a game with an illegal move that must be
+refused.
 
 ## Licences
 

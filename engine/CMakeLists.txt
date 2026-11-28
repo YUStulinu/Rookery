@@ -38,6 +38,10 @@ endif()
 add_executable(rookery src/main.cpp)
 target_link_libraries(rookery PRIVATE rookery_core)
 
+# Game review and position analysis as JSON, for AI agents and scripts.
+add_executable(rookery-review tools/review.cpp)
+target_link_libraries(rookery-review PRIVATE rookery_core)
+
 enable_testing()
 add_executable(rookery_tests tests/tests.cpp)
 target_link_libraries(rookery_tests PRIVATE rookery_core)
