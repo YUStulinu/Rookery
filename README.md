@@ -117,9 +117,20 @@ asked to review a game, it will miss tactics, misjudge positions and sometimes s
 are not legal. `rookery-review` gives it an engine's answers as JSON.
 
 ```bash
+bin/rookery-review games --lichess USER [--max 10]          # or --chesscom USER: the latest games, into games.pgn
 bin/rookery-review review game.pgn [--game N] [--nodes N]
 bin/rookery-review analyse --fen "FEN" [--line "Nf3 d5 g3"] [--nodes N]
 ```
+
+**`games`** downloads a player's latest games from the public Lichess or chess.com API, with no
+account or key. It uses curl, which Windows, macOS and Linux include. The games are written to a
+PGN file and listed newest first, each with:
+- the date, the players and their ratings;
+- the time control and the opening;
+- which colour the user played;
+- the link to the game.
+
+`review games.pgn --game 3` then reviews one of them.
 
 **`review`** reads a PGN game (comments, variations and NAGs are skipped). Before anything else,
 it checks every move and refuses the game at the first one that is not legal. Then, for every

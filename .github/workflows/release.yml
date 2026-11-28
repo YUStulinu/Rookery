@@ -64,6 +64,12 @@ jobs:
           [ "$($r analyse --fen '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1' | q 'd["best_move"]')" = "Rd8#" ]
           if $r review samples/illegal.pgn 2> err.txt; then echo "an illegal move was accepted"; exit 1; fi
           grep -q "7. Be2" err.txt
+          # A player's latest games from Lichess, then the first one reviewed.
+          $r games --lichess DrNykterstein --max 2 --out latest.pgn > list.json
+          [ "$(q 'len(d["games"])' < list.json)" = 2 ]
+          [ "$(q 'd["games"][0]["user_played"] in ("white", "black")' < list.json)" = True ]
+          $r review latest.pgn --game 1 --nodes 50000 > latest.json
+          [ "$(q 'd["game"]["plies"] > 0' < latest.json)" = True ]
           bin/rookery${{ matrix.exe }} bench 6
           echo "review, analysis and the illegal-move check as expected"
       - name: Pack

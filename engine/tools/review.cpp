@@ -4,6 +4,9 @@
 //   rookery-review review GAME.pgn [--game N] [--nodes N]
 //       every move of a game: the engine's evaluation, its best move and line, and how much
 //       winning chance the move played gave away; each side's accuracy; the key moments
+//   rookery-review games (--lichess USER | --chesscom USER) [--max 10] [--out games.pgn]
+//       the user's latest games, downloaded from the public Lichess or chess.com API (with curl,
+//       which Windows, macOS and Linux include) into a PGN file, listed newest first
 //   rookery-review analyse --fen FEN [--line "SAN moves"] [--nodes N]
 //       a position: the best move, the line, the evaluation; with --line, whether each move of the
 //       line is legal and what the position is worth at its end
@@ -17,6 +20,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -309,11 +313,108 @@ int analyse(Analyser& an, const std::string& fen, const std::string& line) {
     return 0;
 }
 
+// ---- the user's games from Lichess or chess.com ----------------------------------------------------
+
+#ifdef _WIN32
+#define popen _popen
+#define pclose _pclose
+#endif
+
+bool valid_user(const std::string& u) {
+    if (u.size() < 2 || u.size() > 50) return false;
+    for (unsigned char c : u)
+        if (!std::isalnum(c) && c != '_' && c != '-') return false;
+    return true;
+}
+
+// The body of an HTTPS GET, through the system's curl (no TLS library in the engine). Only URLs
+// built here from a checked user name are fetched.
+std::string http_get(const std::string& url) {
+    std::string cmd = "curl -sfL --max-time 90 -A rookery-review -H \"Accept: application/x-chess-pgn\" \"" + url + "\"";
+    FILE* p = popen(cmd.c_str(), "r");
+    if (!p) fail("could not run curl: it is needed to download games");
+    std::string out;
+    char buf[65536];
+    std::size_t n;
+    while ((n = std::fread(buf, 1, sizeof buf, p)) > 0) out.append(buf, n);
+    if (pclose(p) != 0) fail("the download failed (is the user name right, and is the computer online?): " + url);
+    return out;
+}
+
+// The games of a PGN text, each from its first tag to the next game's.
+std::vector<std::string> split_games(const std::string& text) {
+    std::vector<std::string> out;
+    std::size_t start = text.find("[Event ");
+    while (start != std::string::npos) {
+        std::size_t next = text.find("\n[Event ", start + 1);
+        std::string g = text.substr(start, next == std::string::npos ? std::string::npos : next + 1 - start);
+        while (!g.empty() && (g.back() == '\n' || g.back() == '\r' || g.back() == ' ')) g.pop_back();
+        out.push_back(g);
+        start = next == std::string::npos ? next : next + 1;
+    }
+    return out;
+}
+
+std::string lower(std::string s) {
+    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+int games(const std::string& lichess, const std::string& chesscom, int max, const std::string& out_path) {
+    if (lichess.empty() == chesscom.empty()) fail("give one of --lichess USER or --chesscom USER");
+    std::string user = lichess.empty() ? chesscom : lichess;
+    if (!valid_user(user)) fail("a user name is letters, digits, '_' and '-'");
+    if (max < 1 || max > 50) fail("--max must be between 1 and 50");
+    std::vector<std::string> list;  // newest first
+    if (!lichess.empty()) {
+        list = split_games(http_get("https://lichess.org/api/games/user/" + user + "?max=" + std::to_string(max) +
+                                    "&moves=true&tags=true&clocks=false&evals=false&opening=true"));
+    } else {
+        // Monthly archives, oldest first; the latest months hold the latest games.
+        std::string idx = http_get("https://api.chess.com/pub/player/" + lower(user) + "/games/archives");
+        std::vector<std::string> archives;
+        for (std::size_t at = idx.find("https://"); at != std::string::npos; at = idx.find("https://", at + 1))
+            archives.push_back(idx.substr(at, idx.find('"', at) - at));
+        int months = 0;
+        for (auto it = archives.rbegin(); it != archives.rend() && int(list.size()) < max && months < 3; ++it, ++months) {
+            auto month = split_games(http_get(*it + "/pgn"));
+            for (auto g = month.rbegin(); g != month.rend() && int(list.size()) < max; ++g) list.push_back(*g);
+        }
+    }
+    if (list.empty()) fail("no games found for " + user);
+    std::ofstream f(out_path, std::ios::binary);
+    if (!f) fail("cannot write " + out_path);
+    std::ostringstream o;
+    o << "{\n \"file\": " << json_str(out_path) << ",\n \"user\": " << json_str(user) << ",\n \"site\": \""
+      << (lichess.empty() ? "chess.com" : "lichess") << "\",\n \"games\": [";
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        f << list[i] << "\n\n";
+        auto parsed = parse_pgn(list[i]);
+        if (parsed.empty()) continue;
+        auto& t = parsed[0].tags;
+        auto tag = [&](const char* k) { return t.count(k) ? t.at(k) : std::string(); };
+        std::string color = lower(tag("White")) == lower(user) ? "white" : lower(tag("Black")) == lower(user) ? "black" : "";
+        std::string url = tag("Link").empty() ? tag("Site") : tag("Link");
+        o << (i ? "," : "") << "\n  {\"game\": " << i + 1 << ", \"date\": " << json_str(tag("Date")) << ", \"white\": "
+          << json_str(tag("White")) << ", \"black\": " << json_str(tag("Black")) << ", \"result\": " << json_str(parsed[0].result)
+          << ", \"user_played\": " << json_str(color) << ", \"white_elo\": " << json_str(tag("WhiteElo")) << ", \"black_elo\": "
+          << json_str(tag("BlackElo")) << ", \"time_control\": " << json_str(tag("TimeControl")) << ", \"opening\": "
+          << json_str(tag("Opening").empty() ? tag("ECO") : tag("Opening")) << ", \"moves\": " << (parsed[0].moves.size() + 1) / 2
+          << ", \"url\": " << json_str(url) << "}";
+    }
+    o << "\n ]\n}\n";
+    std::cout << o.str();
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     std::vector<std::string> a(argv + 1, argv + argc);
-    if (a.empty()) fail("usage: rookery-review review GAME.pgn [--game N] [--nodes N] | analyse --fen FEN [--line \"...\"] [--nodes N]");
+    if (a.empty())
+        fail("usage: rookery-review review GAME.pgn [--game N] [--nodes N] | games (--lichess USER | --chesscom USER) [--max 10] | analyse --fen FEN [--line \"...\"] [--nodes N]");
+    if (a[0] == "games")
+        return games(arg(a, "--lichess"), arg(a, "--chesscom"), std::atoi(arg(a, "--max", "10").c_str()), arg(a, "--out", "games.pgn"));
     std::string dir = std::filesystem::absolute(argv[0]).parent_path().string();
     std::string net = arg(a, "--net", (std::filesystem::path(dir) / "rookery.nnue").string());
     long long nodes = std::atoll(arg(a, "--nodes", "400000").c_str());
