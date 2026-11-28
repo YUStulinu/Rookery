@@ -132,6 +132,9 @@ move, it gives:
   - mistake: from 20;
   - blunder: from 30.
 
+A move that allows a forced mate is a blunder, and one that misses a forced mate is a mistake, even
+in a position already won or lost, where the winning chance barely moves.
+
 For each side it gives an accuracy and the counts, plus the key moments, which are the costliest
 mistakes.
 

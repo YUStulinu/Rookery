@@ -1,6 +1,9 @@
 # Samples
 
 - `opera-game.pgn`: Morphy's "Opera Game" (Paris, 1858), which ends in mate on move 17.
+- `blackburne-trap.pgn`: a well-known opening trap. The review finds White's blunder 5. Nxf7?? and
+  its refutation 5. Bxf7+. It also grades 7. Be2 a blunder that "allows a forced mate", although
+  White was already lost.
 - `illegal.pgn`: a game whose 7th move is impossible. The bishop that could reach e2 was traded on
   move 4. This is the kind of slip an AI agent makes when it writes moves from memory.
 

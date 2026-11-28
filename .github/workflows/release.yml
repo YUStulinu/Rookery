@@ -57,6 +57,10 @@ jobs:
           [ "$(q 'd["moves"][30]["best_move"]' < review.json)" = "Qb8+" ]
           [ "$(q 'd["moves"][30]["eval_before"]["mate"]' < review.json)" = 2 ]
           [ "$(q 'd["white"]["accuracy"] > d["black"]["accuracy"]' < review.json)" = True ]
+          $r review samples/blackburne-trap.pgn > trap.json
+          [ "$(q '[m["move"] for m in d["moves"] if m["grade"] == "blunder"]' < trap.json)" = "['Nxf7', 'Be2']" ]
+          [ "$(q 'd["moves"][8]["best_move"]' < trap.json)" = "Bxf7+" ]
+          [ "$(q 'd["moves"][12]["note"]' < trap.json)" = "allows a forced mate" ]
           [ "$($r analyse --fen '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1' | q 'd["best_move"]')" = "Rd8#" ]
           if $r review samples/illegal.pgn 2> err.txt; then echo "an illegal move was accepted"; exit 1; fi
           grep -q "7. Be2" err.txt

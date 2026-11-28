@@ -209,6 +209,21 @@ int review(Analyser& an, const std::string& path, int game_no, long long nodes) 
         bool best = sans[i] == before.best_san;
         if (best) loss = 0, cp_lost = 0;  // the engine's own choice; any difference is search noise
         std::string grade = best ? "best" : loss >= 30 ? "blunder" : loss >= 20 ? "mistake" : loss >= 10 ? "inaccuracy" : "good";
+        // Mates, as Lichess treats them: in a position already won or lost the winning chance
+        // barely moves, but allowing a forced mate is a blunder and letting one slip a mistake.
+        int dir = c == WHITE ? 1 : -1;
+        bool mated_after = (after.mate && dir * after.mate < 0) || (after.over == "checkmate" && dir * after.cp < 0);
+        bool mated_before = before.mate && dir * before.mate < 0;
+        bool had_mate = before.mate && dir * before.mate > 0;
+        bool has_mate = (after.mate && dir * after.mate > 0) || (after.over == "checkmate" && dir * after.cp > 0);
+        std::string note;
+        if (!best && mated_after && !mated_before) {
+            grade = "blunder";
+            note = "allows a forced mate";
+        } else if (!best && had_mate && !has_mate) {
+            if (grade != "blunder") grade = "mistake";
+            note = "misses a forced mate";
+        }
         if (grade == "inaccuracy") ++counts[c][0];
         if (grade == "mistake") ++counts[c][1];
         if (grade == "blunder") ++counts[c][2];
@@ -217,8 +232,8 @@ int review(Analyser& an, const std::string& path, int game_no, long long nodes) 
         ++acc_n[c];
         grades.push_back({loss, grade});
         moves << (i ? ",\n  " : "\n  ") << "{\"ply\": " << i + 1 << ", \"move_number\": " << numbers[i] << ", \"side\": \""
-              << (c == WHITE ? "white" : "black") << "\", \"move\": " << json_str(sans[i]) << ", \"grade\": \"" << grade
-              << "\", \"win_chance_lost\": " << std::round(loss * 10) / 10 << ", \"cp_lost\": " << cp_lost << ", \"eval_before\": " << eval_json(before)
+              << (c == WHITE ? "white" : "black") << "\", \"move\": " << json_str(sans[i]) << ", \"grade\": \"" << grade << "\""
+              << (note.empty() ? std::string() : ", \"note\": " + json_str(note)) << ", \"win_chance_lost\": " << std::round(loss * 10) / 10 << ", \"cp_lost\": " << cp_lost << ", \"eval_before\": " << eval_json(before)
               << ", \"best_move\": " << json_str(before.best_san) << ", \"best_line\": " << line_json(before.line)
               << ", \"eval_after\": " << eval_json(after) << "}";
     }
