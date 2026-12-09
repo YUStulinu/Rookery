@@ -2,6 +2,8 @@
 
 > **Use it from your AI agent.** The [Chess Game Review: Blunders, Best Moves, Accuracy](https://agensi.io/skills/chess-game-review-blunders-best-moves-accuracy) skill on Agensi teaches Claude Code, Codex, Cursor and other agents to run it for you. Also on [Payhip](https://payhip.com/b/9g37Z) and [Gumroad](https://iustinprodan.gumroad.com/l/ejiklb).
 
+> **Try it free first.** [Rookery Lite](https://agensi.io/skills/free-chess-game-review-coach-style-feedback-from-pgn) is a free, instructions-only version: paste your input and your agent does the core job, nothing to install. Also on [Payhip](https://payhip.com/b/zuKE7) and [Gumroad](https://iustinprodan.gumroad.com/l/rookery-lite).
+
 Rookery is a chess engine written from scratch in C++, with two evaluations:
 
 - **a classical one**, built from hand-written terms whose weights are tuned on data;
