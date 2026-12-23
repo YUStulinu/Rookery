@@ -221,3 +221,7 @@ refused.
 | Lichess evaluation database | CC0 |
 | chess.js (rules in the web page) | BSD-2-Clause |
 | Stockfish and cutechess | GPL-3.0; used only as an opponent and a match runner, downloaded by `scripts/fetch-deps.sh`, never shipped with Rookery |
+
+---
+
+[Commit history](https://github.com/YUStulinu/Rookery/commits/main/) · [Contributors](https://github.com/YUStulinu/Rookery/graphs/contributors)
