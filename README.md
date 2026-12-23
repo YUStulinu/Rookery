@@ -1,6 +1,6 @@
 # Rookery
 
-> **Use it from your AI agent.** The [Chess Game Review: Blunders, Best Moves, Accuracy](https://agensi.io/skills/chess-game-review-blunders-best-moves-accuracy) skill on Agensi teaches Claude Code, Codex, Cursor and other agents to run it for you. Also on [Payhip](https://payhip.com/b/9g37Z), [Gumroad](https://iustinprodan.gumroad.com/l/ejiklb) and [AgentAlley](https://agentalley.io/item/?slug=rookery-chess-game-review-with-stockfish).
+> **Use it from your AI agent.** The [Chess Game Review, Blunder Check and Puzzles From Your Games](https://agensi.io/skills/chess-game-review-blunder-check-and-puzzles-from-your-games) skill on Agensi teaches Claude Code, Codex, Cursor and other agents to run it for you. Also on [Payhip](https://payhip.com/b/9g37Z), [Gumroad](https://iustinprodan.gumroad.com/l/ejiklb) and [AgentAlley](https://agentalley.io/item/?slug=rookery-chess-game-review-with-stockfish).
 
 > **Try it free first.** [Rookery Lite](https://agensi.io/skills/free-chess-game-review-coach-style-feedback-from-pgn) is a free, instructions-only version: paste your input and your agent does the core job, nothing to install. Also on [Payhip](https://payhip.com/b/zuKE7), [Gumroad](https://iustinprodan.gumroad.com/l/rookery-lite) and [AgentAlley](https://agentalley.io/item/?slug=rookery-lite-free-coach-style-chess-game-review).
 
@@ -163,7 +163,15 @@ moves and 34 positions, takes about 20 seconds on a laptop.
 The [releases](https://github.com/YUStulinu/Rookery/releases) hold `rookery`, `rookery-review` and
 the network for Linux, Windows and macOS: nothing to build or install. [samples/](samples/) has
 Morphy's Opera Game and a game with an illegal move. The skill that teaches an agent to use it is
-on [Agensi](https://agensi.io/skills/chess-game-review-blunders-best-moves-accuracy).
+on [Agensi](https://agensi.io/skills/chess-game-review-blunder-check-and-puzzles-from-your-games).
+
+The skill carries its own copy of Rookery (one Python file, standard library only), so it needs only
+Stockfish, not this program. It does more than the commands above:
+- it turns your own mistakes into puzzles on one offline page, and brings back the ones you miss;
+- it reports over many games: which opening, phase, colour and time control cost you the most;
+- its replay board has arrows, a clickable graph and a button for the next mistake;
+- it shows where your clock time went, when the game has clock times;
+- it exports the review as a PGN with marks, evaluations and better lines.
 
 ## Running it
 
