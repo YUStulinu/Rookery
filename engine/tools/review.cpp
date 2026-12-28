@@ -14,7 +14,7 @@
 // The search is limited by nodes, not time (default 400000, about a third of a second), so the
 // same input always gives the same answer on any computer. Scores are from White's point of view.
 // Moves are graded the way Lichess grades them, by the loss in winning chance (win% from the
-// centipawn score): inaccuracy from 10 points, mistake from 20, blunder from 30. In a position
+// centipawn score): inaccuracy from 5 points, mistake from 10, blunder from 15. In a position
 // already won or lost the winning chance barely moves, so each move also reports the centipawns
 // it gave away (scores capped at +-10 pawns).
 #include <algorithm>
@@ -27,6 +27,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "nnue.h"
@@ -65,6 +66,22 @@ struct Eval {
 double win_pct(int cp) {
     cp = std::clamp(cp, -1000, 1000);
     return 50 + 50 * (2 / (1 + std::exp(-0.00368208 * cp)) - 1);
+}
+
+// The grade and note of a move that is not the engine's first choice, by Lichess's own rule
+// (lila, modules/tree/src/main/Advice.scala). dir: 1 for White, -1 for Black.
+std::pair<std::string, std::string> judge(const Eval& before, const Eval& after, int dir) {
+    auto step = [](double x, double blunder, double mistake, double inaccuracy) {
+        return std::string(x >= blunder ? "blunder" : x >= mistake ? "mistake" : x >= inaccuracy ? "inaccuracy" : "good");
+    };
+    int mb = dir * before.mate, ma = dir * after.mate;
+    if (after.over == "checkmate" || (mb && ma && (mb > 0) == (ma > 0)) || mb < 0) return {"good", ""};
+    if (ma < 0)  // the closer to lost before it, the less the move changed
+        return {mb ? "blunder" : step(dir * before.cp, -700, -999, -INFINITY), "allows a forced mate"};
+    if (mb) return {step(-dir * after.cp, -700, -999, -INFINITY), "misses a forced mate"};
+    if (ma) return {"good", ""};
+    auto chance = [&](const Eval& e) { return 100 / (1 + std::exp(-0.00368208 * dir * e.cp)); };  // win_pct() stops at 10 pawns, this does not
+    return {step(chance(before) - chance(after), 15, 10, 5), ""};
 }
 
 std::string eval_json(const Eval& e) {
@@ -212,22 +229,7 @@ int review(Analyser& an, const std::string& path, int game_no, long long nodes) 
         int cp_lost = std::max(0, (c == WHITE ? 1 : -1) * (std::clamp(before.cp, -1000, 1000) - std::clamp(after.cp, -1000, 1000)));
         bool best = sans[i] == before.best_san;
         if (best) loss = 0, cp_lost = 0;  // the engine's own choice; any difference is search noise
-        std::string grade = best ? "best" : loss >= 30 ? "blunder" : loss >= 20 ? "mistake" : loss >= 10 ? "inaccuracy" : "good";
-        // Mates, as Lichess treats them: in a position already won or lost the winning chance
-        // barely moves, but allowing a forced mate is a blunder and letting one slip a mistake.
-        int dir = c == WHITE ? 1 : -1;
-        bool mated_after = (after.mate && dir * after.mate < 0) || (after.over == "checkmate" && dir * after.cp < 0);
-        bool mated_before = before.mate && dir * before.mate < 0;
-        bool had_mate = before.mate && dir * before.mate > 0;
-        bool has_mate = (after.mate && dir * after.mate > 0) || (after.over == "checkmate" && dir * after.cp > 0);
-        std::string note;
-        if (!best && mated_after && !mated_before) {
-            grade = "blunder";
-            note = "allows a forced mate";
-        } else if (!best && had_mate && !has_mate) {
-            if (grade != "blunder") grade = "mistake";
-            note = "misses a forced mate";
-        }
+        auto [grade, note] = best ? std::pair<std::string, std::string>{"best", ""} : judge(before, after, c == WHITE ? 1 : -1);
         if (grade == "inaccuracy") ++counts[c][0];
         if (grade == "mistake") ++counts[c][1];
         if (grade == "blunder") ++counts[c][2];

@@ -143,12 +143,13 @@ move, it gives:
 - the engine's best move and its line, in SAN;
 - the winning chance the move gave away, and the centipawns;
 - a grade, the way Lichess grades:
-  - inaccuracy: from 10 points of winning chance;
-  - mistake: from 20;
-  - blunder: from 30.
+  - inaccuracy: from 5 points of winning chance;
+  - mistake: from 10;
+  - blunder: from 15.
 
-A move that allows a forced mate is a blunder, and one that misses a forced mate is a mistake, even
-in a position already won or lost, where the winning chance barely moves.
+Forced mates have their own rule, also from Lichess. A move that allows one, or misses one, is a
+blunder; it is a mistake or an inaccuracy when the position was already lost before it, or is still
+won after it, by more than 7 or 10 pawns.
 
 For each side it gives an accuracy and the counts, plus the key moments, which are the costliest
 mistakes.
